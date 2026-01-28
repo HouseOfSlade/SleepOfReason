@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Sleep of Reason - Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #0a0a0a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: serif;
+        }
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: #e8e5dc;
+            border: 3px solid #000;
+            overflow: hidden;
+            cursor: none;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        #score {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #000;
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 100;
+            background: rgba(232, 229, 220, 0.8);
+            padding: 5px 10px;
+            border: 2px solid #000;
+        }
+        #blocker {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.15) 50%, transparent 100%);
+            border: 3px solid rgba(0,0,0,0.6);
+            border-radius: 50%;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            mix-blend-mode: multiply;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div id="blocker"></div>
+        <div id="score">Owls Blocked: 0 | Sleep Protected: 100%</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const blocker = document.getElementById('blocker');
+        const scoreDisplay = document.getElementById('score');
+        const container = document.getElementById('gameContainer');
+
+        let owlsBlocked = 0;
+        let sleepHealth = 100;
+        let mouseX = 400;
+        let mouseY = 300;
+
+        // Track mouse movement
+        container.addEventListener('mousemove', (e) => {
+            const rect = container.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+            blocker.style.left = mouseX + 'px';
+            blocker.style.top = mouseY + 'px';
+        });
+
+        // Sleeping figure
+        const sleeper = {
+            x: 400,
+            y: 450,
+            width: 100,
+            height: 80
+        };
+
+        function drawSleeper() {
+            ctx.save();
+            
+            // Desk/table with heavy black lines and wood grain texture
+            ctx.fillStyle = '#000';
+            ctx.fillRect(sleeper.x - 70, sleeper.y + 20, 160, 70);
+            
+            // Wood grain lines
+            ctx.strokeStyle = '#e8e5dc';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < 10; i++) {
+                ctx.beginPath();
+                ctx.moveTo(sleeper.x - 70, sleeper.y + 25 + i * 6);
+                ctx.lineTo(sleeper.x + 90, sleeper.y + 25 + i * 6);
+                ctx.stroke();
+            }
+            
+            // Desk shadow underneath
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.fillRect(sleeper.x - 75, sleeper.y + 88, 170, 8);
+            
+            // Heavy fabric of clothing - dark mass
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.ellipse(sleeper.x, sleeper.y, 50, 40, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Clothing folds - detailed cross-hatching
+            ctx.strokeStyle = '#e8e5dc';
+            ctx.lineWidth = 0.8;
+            for (let i = -45; i < 45; i += 3) {
+                const curvature = Math.sin(i * 0.1) * 5;
+                ctx.beginPath();
+                ctx.moveTo(sleeper.x + i, sleeper.y - 35);
+                ctx.lineTo(sleeper.x + i + 20 + curvature, sleeper.y + 35);
+                ctx.stroke();
+            }
+            
+            // Cross-hatch the other direction for depth
+            for (let i = -45; i < 45; i += 3) {
+                const curvature = Math.sin(i * 0.15) * 5;
+                ctx.beginPath();
+                ctx.moveTo(sleeper.x + i, sleeper.y - 35);
+                ctx.lineTo(sleeper.x + i - 20 + curvature, sleeper.y + 35);
+                ctx.stroke();
+            }
+            
+            // Sleeve details
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(sleeper.x - 35, sleeper.y + 5, 15, 0, Math.PI);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(sleeper.x + 35, sleeper.y + 5, 15, 0, Math.PI);
+            ctx.stroke();
+            
+            // Arms folded on desk - detailed shading
+            ctx.fillStyle = '#1a1a1a';
+            ctx.beginPath();
+            ctx.ellipse(sleeper.x - 15, sleeper.y + 15, 25, 12, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#0a0a0a';
+            ctx.beginPath();
+            ctx.ellipse(sleeper.x + 15, sleeper.y + 15, 25, 12, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Arm cross-hatching
+            ctx.strokeStyle = '#666';
+            ctx.lineWidth = 0.5;
+            for (let i = -40; i < 40; i += 2) {
+                ctx.beginPath();
+                ctx.moveTo(sleeper.x + i - 20, sleeper.y + 8);
+                ctx.lineTo(sleeper.x + i - 15, sleeper.y + 22);
+                ctx.stroke();
+            }
+            
+            // Head resting on arms - pale flesh with detailed shading
+            ctx.fillStyle = '#d8d5cc';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(sleeper.x + 15, sleeper.y - 5, 28, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Face shading with fine cross-hatching
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 0.4;
+            // Shadow under cheekbone
+            for (let i = 0; i < 30; i += 1.5) {
+                ctx.beginPath();
+                ctx.arc(sleeper.x + 15, sleeper.y - 5, 20, Math.PI * 0.2 + i * 0.02, Math.PI * 0.25 + i * 0.02);
+                ctx.stroke();
+            }
+            
+            // Diagonal hatching on face for form
+            for (let i = -20; i < 20; i += 2) {
+                ctx.globalAlpha = 0.3;
+                ctx.beginPath();
+                ctx.moveTo(sleeper.x + 15 + i, sleeper.y - 25);
+                ctx.lineTo(sleeper.x + 15 + i + 10, sleeper.y - 5);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            
+            // Ear detail
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(sleeper.x + 38, sleeper.y - 5, 8, Math.PI * 0.7, Math.PI * 1.3);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(sleeper.x + 38, sleeper.y - 5, 5, Math.PI * 0.8, Math.PI * 1.2);
+            ctx.stroke();
+            
+            // Hair - solid black mass with detailed strands
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(sleeper.x + 15, sleeper.y - 15, 25, 0, Math.PI);
+            ctx.fill();
+            
+            // Hair strands and texture
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1.5;
+            for (let i = -8; i < 8; i++) {
+                ctx.beginPath();
+                const angle = Math.PI * 0.3 + i * 0.1;
+                const startX = sleeper.x + 15 + Math.cos(angle) * 25;
+                const startY = sleeper.y - 15 + Math.sin(angle) * 25;
+                const endX = sleeper.x + 15 + Math.cos(angle) * 30;
+                const endY = sleeper.y - 15 + Math.sin(angle) * 30;
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+            }
+            
+            // Hair highlights
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 0.5;
+            for (let i = -6; i < 6; i++) {
+                ctx.beginPath();
+                const angle = Math.PI * 0.4 + i * 0.12;
+                const startX = sleeper.x + 15 + Math.cos(angle) * 20;
+                const startY = sleeper.y - 15 + Math.sin(angle) * 20;
+                const endX = sleeper.x + 15 + Math.cos(angle) * 24;
+                const endY = sleeper.y - 15 + Math.sin(angle) * 24;
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+            }
+            
+            // Eyebrow barely visible
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(sleeper.x + 8, sleeper.y - 12);
+            ctx.lineTo(sleeper.x + 18, sleeper.y - 13);
+            ctx.stroke();
+            
+            // Nose profile
+            ctx.beginPath();
+            ctx.moveTo(sleeper.x + 18, sleeper.y - 10);
+            ctx.lineTo(sleeper.x + 22, sleeper.y - 3);
+            ctx.stroke();
+            
+            // Nostril
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(sleeper.x + 22, sleeper.y - 2, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Mouth barely visible - lips pressed together
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(sleeper.x + 12, sleeper.y + 5);
+            ctx.lineTo(sleeper.x + 20, sleeper.y + 6);
+            ctx.stroke();
+            
+            // Add overall paper texture noise to sleeper area
+            for (let i = 0; i < 150; i++) {
+                const nx = sleeper.x - 70 + Math.random() * 160;
+                const ny = sleeper.y - 40 + Math.random() * 130;
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)';
+                ctx.fillRect(nx, ny, 1, 1);
+            }
+            
+            // Heavy ink outlines around major forms
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(sleeper.x + 15, sleeper.y - 5, 28, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.ellipse(sleeper.x, sleeper.y, 50, 40, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+
+        // Owl class
+        class Owl {
+            constructor() {
+                this.x = Math.random() * 800;
+                this.y = -50;
+                this.speed = 1 + Math.random() * 2;
+                this.size = 30 + Math.random() * 20;
+                this.angle = Math.random() * Math.PI * 2;
+                this.wingFlap = 0;
+                this.blocked = false;
+                this.opacity = 1;
+            }
+
+            update() {
+                if (this.blocked) {
+                    this.opacity -= 0.05;
+                    return this.opacity > 0;
+                }
+
+                // Move toward sleeper
+                const dx = sleeper.x - this.x;
+                const dy = sleeper.y - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                this.x += (dx / distance) * this.speed;
+                this.y += (dy / distance) * this.speed;
+                
+                this.angle = Math.atan2(dy, dx);
+                this.wingFlap += 0.2;
+
+                // Check collision with blocker
+                const blockerDist = Math.sqrt(
+                    (this.x - mouseX) ** 2 + (this.y - mouseY) ** 2
+                );
+                if (blockerDist < 40) {
+                    this.blocked = true;
+                    owlsBlocked++;
+                    return true;
+                }
+
+                // Check if reached sleeper
+                if (distance < 80) {
+                    sleepHealth = Math.max(0, sleepHealth - 10);
+                    return false;
+                }
+
+                return true;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.opacity;
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle + Math.PI / 2);
+
+                // Owl body - solid black mass with form
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.size * 0.4, this.size * 0.6, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Body cross-hatching for volume
+                ctx.strokeStyle = '#666';
+                ctx.lineWidth = 0.6;
+                for (let i = -this.size * 0.4; i < this.size * 0.4; i += 2) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, -this.size * 0.5);
+                    ctx.lineTo(i + 8, this.size * 0.5);
+                    ctx.stroke();
+                }
+                
+                // Cross-hatch other direction
+                for (let i = -this.size * 0.4; i < this.size * 0.4; i += 2) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, -this.size * 0.5);
+                    ctx.lineTo(i - 8, this.size * 0.5);
+                    ctx.stroke();
+                }
+
+                // Wings - detailed feathered shapes
+                const wingAngle = Math.sin(this.wingFlap) * 0.6;
+                
+                // Left wing
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.ellipse(-this.size * 0.55, -this.size * 0.1, this.size * 0.5, this.size * 0.4, -wingAngle, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Left wing feather details - individual feathers
+                ctx.strokeStyle = '#e8e5dc';
+                ctx.lineWidth = 1.2;
+                for (let i = 0; i < 5; i++) {
+                    const featherX = -this.size * 0.75 + Math.cos(-wingAngle) * (i * 5);
+                    const featherY = -this.size * 0.1 + Math.sin(-wingAngle) * (i * 5);
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(featherX, featherY - 10);
+                    ctx.lineTo(featherX, featherY + 10);
+                    ctx.stroke();
+                    
+                    // Feather barbs
+                    ctx.lineWidth = 0.5;
+                    for (let j = -8; j < 8; j += 3) {
+                        ctx.beginPath();
+                        ctx.moveTo(featherX, featherY + j);
+                        ctx.lineTo(featherX - 4, featherY + j);
+                        ctx.stroke();
+                    }
+                    ctx.lineWidth = 1.2;
+                }
+                
+                // Wing edge detail
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(-this.size * 0.55, -this.size * 0.1, this.size * 0.5, -wingAngle - Math.PI * 0.5, -wingAngle + Math.PI * 0.5);
+                ctx.stroke();
+                
+                // Right wing
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.ellipse(this.size * 0.55, -this.size * 0.1, this.size * 0.5, this.size * 0.4, wingAngle, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Right wing feather details
+                ctx.strokeStyle = '#e8e5dc';
+                ctx.lineWidth = 1.2;
+                for (let i = 0; i < 5; i++) {
+                    const featherX = this.size * 0.75 + Math.cos(wingAngle) * (i * 5);
+                    const featherY = -this.size * 0.1 + Math.sin(wingAngle) * (i * 5);
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(featherX, featherY - 10);
+                    ctx.lineTo(featherX, featherY + 10);
+                    ctx.stroke();
+                    
+                    ctx.lineWidth = 0.5;
+                    for (let j = -8; j < 8; j += 3) {
+                        ctx.beginPath();
+                        ctx.moveTo(featherX, featherY + j);
+                        ctx.lineTo(featherX + 4, featherY + j);
+                        ctx.stroke();
+                    }
+                    ctx.lineWidth = 1.2;
+                }
+                
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(this.size * 0.55, -this.size * 0.1, this.size * 0.5, wingAngle - Math.PI * 0.5, wingAngle + Math.PI * 0.5);
+                ctx.stroke();
+
+                // Facial disc - white area around eyes
+                ctx.fillStyle = '#d8d5cc';
+                ctx.beginPath();
+                ctx.ellipse(0, -this.size * 0.25, this.size * 0.35, this.size * 0.3, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Facial disc cross-hatching
+                ctx.strokeStyle = '#999';
+                ctx.lineWidth = 0.4;
+                for (let i = -10; i < 10; i += 1.5) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, -this.size * 0.4);
+                    ctx.lineTo(i + 5, -this.size * 0.1);
+                    ctx.stroke();
+                }
+
+                // Eyes - intense, detailed
+                ctx.fillStyle = '#fff';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(-7, -this.size * 0.28, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(7, -this.size * 0.28, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Pupils - piercing
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(-7, -this.size * 0.28, 3, 0, Math.PI * 2);
+                ctx.arc(7, -this.size * 0.28, 3, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Eye highlights for menace
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(-6, -this.size * 0.3, 1.2, 0, Math.PI * 2);
+                ctx.arc(8, -this.size * 0.3, 1.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Beak - sharp hooked beak
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.moveTo(0, -this.size * 0.2);
+                ctx.lineTo(-5, -this.size * 0.05);
+                ctx.lineTo(5, -this.size * 0.05);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Beak hook
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, -this.size * 0.05, 3, 0, Math.PI);
+                ctx.stroke();
+                
+                // Talons extending downward
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                
+                // Left talon
+                ctx.beginPath();
+                ctx.moveTo(-6, this.size * 0.5);
+                ctx.lineTo(-8, this.size * 0.7);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(-8, this.size * 0.7);
+                ctx.lineTo(-6, this.size * 0.75);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(-8, this.size * 0.7);
+                ctx.lineTo(-10, this.size * 0.75);
+                ctx.stroke();
+                
+                // Right talon
+                ctx.beginPath();
+                ctx.moveTo(6, this.size * 0.5);
+                ctx.lineTo(8, this.size * 0.7);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(8, this.size * 0.7);
+                ctx.lineTo(6, this.size * 0.75);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(8, this.size * 0.7);
+                ctx.lineTo(10, this.size * 0.75);
+                ctx.stroke();
+                
+                // Breast feather pattern
+                ctx.strokeStyle = '#999';
+                ctx.lineWidth = 0.5;
+                for (let i = -this.size * 0.2; i < this.size * 0.3; i += 3) {
+                    ctx.beginPath();
+                    ctx.arc(0, i, this.size * 0.3, Math.PI * 0.3, Math.PI * 0.7);
+                    ctx.stroke();
+                }
+                
+                // Heavy outline the whole owl
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.size * 0.4, this.size * 0.6, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        let owls = [];
+        let frameCount = 0;
+
+        function spawnOwl() {
+            owls.push(new Owl());
+        }
+
+        function gameLoop() {
+            // Clear canvas with off-white paper color
+            ctx.fillStyle = '#e8e5dc';
+            ctx.fillRect(0, 0, 800, 600);
+            
+            // Add paper texture noise (xerox grain) - increased for more realism
+            for (let i = 0; i < 3500; i++) {
+                const x = Math.random() * 800;
+                const y = Math.random() * 600;
+                const brightness = Math.random() > 0.5 ? 0 : 255;
+                const alpha = Math.random() * 0.12;
+                ctx.fillStyle = `rgba(${brightness},${brightness},${brightness},${alpha})`;
+                ctx.fillRect(x, y, 1, 1);
+            }
+
+            // Dark vignette around edges like an old print
+            const gradient = ctx.createRadialGradient(400, 300, 100, 400, 300, 500);
+            gradient.addColorStop(0, 'rgba(0,0,0,0)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0.3)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 800, 600);
+
+            // Heavy cross-hatching background - multiple layers for depth
+            // Layer 1: Fine diagonal hatching
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+            ctx.lineWidth = 0.5;
+            for (let i = -600; i < 1400; i += 5) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i - 600, 600);
+                ctx.stroke();
+            }
+            
+            // Layer 2: Cross-hatch
+            for (let i = -600; i < 1400; i += 5) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i + 600, 600);
+                ctx.stroke();
+            }
+            
+            // Layer 3: Denser hatching in upper area (night sky/background)
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.lineWidth = 0.8;
+            for (let i = -600; i < 1400; i += 4) {
+                const yEnd = 250 + Math.sin(i * 0.05) * 50;
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i - 400, yEnd);
+                ctx.stroke();
+            }
+            
+            // Layer 4: Very dark atmospheric hatching at top
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 800; i += 3) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i + 150, 200);
+                ctx.stroke();
+            }
+            
+            // Horizontal hatching for atmosphere
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < 300; i += 4) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(800, i + Math.sin(i * 0.1) * 10);
+                ctx.stroke();
+            }
+            
+            // Add some dramatic vertical hatching in background
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+            for (let i = 0; i < 800; i += 8) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i + Math.sin(i * 0.1) * 20, 400);
+                ctx.stroke();
+            }
+            
+            // Darker ground/floor hatching
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.lineWidth = 1;
+            for (let i = 400; i < 600; i += 3) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(800, i);
+                ctx.stroke();
+            }
+            
+            // Circular hatching around sleeper area for emphasis
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.lineWidth = 0.6;
+            for (let r = 100; r < 250; r += 8) {
+                ctx.beginPath();
+                ctx.arc(sleeper.x, sleeper.y, r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            drawSleeper();
+
+            // Update and draw owls
+            owls = owls.filter(owl => {
+                const alive = owl.update();
+                owl.draw();
+                return alive;
+            });
+
+            // Spawn new owls
+            frameCount++;
+            if (frameCount % 60 === 0 && sleepHealth > 0) {
+                spawnOwl();
+            }
+
+            // Update score
+            scoreDisplay.textContent = `Owls Blocked: ${owlsBlocked} | Sleep Protected: ${sleepHealth}%`;
+
+            if (sleepHealth <= 0) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+                ctx.fillRect(0, 0, 800, 600);
+                ctx.fillStyle = '#e8e5dc';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 3;
+                ctx.font = 'bold 48px serif';
+                ctx.textAlign = 'center';
+                ctx.strokeText('Reason Has Awakened!', 400, 300);
+                ctx.fillText('Reason Has Awakened!', 400, 300);
+                ctx.font = 'bold 24px serif';
+                ctx.strokeText(`You blocked ${owlsBlocked} monsters`, 400, 350);
+                ctx.fillText(`You blocked ${owlsBlocked} monsters`, 400, 350);
+                return;
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        gameLoop();
+    </script>
+</body>
+</html>
