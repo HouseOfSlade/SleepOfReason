@@ -83,6 +83,28 @@
             blocker.style.left = mouseX + 'px';
             blocker.style.top = mouseY + 'px';
         });
+        
+        // Track touch movement for mobile
+        container.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const rect = container.getBoundingClientRect();
+            const touch = e.touches[0];
+            mouseX = touch.clientX - rect.left;
+            mouseY = touch.clientY - rect.top;
+            blocker.style.left = mouseX + 'px';
+            blocker.style.top = mouseY + 'px';
+        });
+        
+        // Handle touch start
+        container.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const rect = container.getBoundingClientRect();
+            const touch = e.touches[0];
+            mouseX = touch.clientX - rect.left;
+            mouseY = touch.clientY - rect.top;
+            blocker.style.left = mouseX + 'px';
+            blocker.style.top = mouseY + 'px';
+        });
 
         // Sleeping figure
         const sleeper = {
